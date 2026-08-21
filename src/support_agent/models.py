@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
 from enum import StrEnum
+from typing import Literal
 from typing import Any
+
+from pydantic import BaseModel, Field
 
 
 class TicketCategory(StrEnum):
@@ -20,8 +22,7 @@ class WorkflowStatus(StrEnum):
     FAILED = "failed"
 
 
-@dataclass(slots=True)
-class ToolCall:
+class ToolCall(BaseModel):
     name: str
     arguments: dict[str, Any]
     success: bool
@@ -29,8 +30,20 @@ class ToolCall:
     error: str | None = None
 
 
-@dataclass(slots=True)
-class WorkflowState:
+class TriageDecision(BaseModel):
+    category: TicketCategory
+    order_id: str | None = None
+    rationale: str = Field(min_length=1, max_length=500)
+
+
+class SolutionDecision(BaseModel):
+    action: Literal["refund", "reply_only"]
+    amount_cents: int = Field(ge=0)
+    rationale: str = Field(min_length=1, max_length=1000)
+    customer_message: str = Field(min_length=1, max_length=1000)
+
+
+class WorkflowState(BaseModel):
     ticket_id: str
     message: str
     order_id: str | None = None
@@ -40,28 +53,31 @@ class WorkflowState:
     order: dict[str, Any] | None = None
     logistics: dict[str, Any] | None = None
     policy: dict[str, Any] | None = None
-    proposed_action: str | None = None
+    proposed_action: Literal["refund", "reply_only"] | None = None
     proposed_amount_cents: int = 0
     requires_approval: bool = False
     approval_decision: bool | None = None
-    completed_steps: list[str] = field(default_factory=list)
-    tool_calls: list[ToolCall] = field(default_factory=list)
-    errors: list[str] = field(default_factory=list)
+    triage_rationale: str = ""
+    solution_rationale: str = ""
+    draft_customer_message: str = ""
+    completed_steps: list[str] = Field(default_factory=list)
+    tool_calls: list[ToolCall] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
     final_response: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        data = asdict(self)
-        data["category"] = self.category.value if self.category else None
-        data["status"] = self.status.value
-        return data
+        return self.model_dump(mode="json")
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "WorkflowState":
-        restored = dict(data)
-        restored["category"] = (
-            TicketCategory(restored["category"]) if restored.get("category") else None
-        )
-        restored["status"] = WorkflowStatus(restored["status"])
-        restored["tool_calls"] = [ToolCall(**item) for item in restored.get("tool_calls", [])]
-        return cls(**restored)
+        return cls.model_validate(data)
 
+
+class TicketCreate(BaseModel):
+    ticket_id: str = Field(min_length=1, max_length=64)
+    message: str = Field(min_length=2, max_length=4000)
+    order_id: str | None = Field(default=None, max_length=64)
+
+
+class ApprovalRequest(BaseModel):
+    approved: bool

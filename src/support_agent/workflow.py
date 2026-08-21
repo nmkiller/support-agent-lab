@@ -10,23 +10,29 @@ from .agents import (
     ToolRunner,
     TriageAgent,
 )
+from .database import BusinessStore
+from .model_client import ModelClient
 from .models import WorkflowState, WorkflowStatus
-from .store import BusinessStore
 
 
 class SupportWorkflow:
     """A deterministic baseline orchestrator that can later be mapped to LangGraph."""
 
-    def __init__(self, store: BusinessStore, max_tool_retries: int = 3) -> None:
+    def __init__(
+        self,
+        store: BusinessStore,
+        model: ModelClient,
+        max_tool_retries: int = 3,
+    ) -> None:
         self.store = store
         self.max_tool_retries = max_tool_retries
         tools = ToolRunner()
         self.steps: list[tuple[str, Callable[[WorkflowState], None]]] = [
-            ("triage", TriageAgent().run),
-            ("order_investigation", OrderAgent(store, tools).run),
+            ("triage", TriageAgent(model).run),
+            ("order", OrderAgent(store, tools).run),
             ("policy", PolicyAgent(store, tools).run),
-            ("solution", SolutionAgent().run),
-            ("review", ReviewerAgent().run),
+            ("solution", SolutionAgent(model).run),
+            ("reviewer", ReviewerAgent().run),
         ]
         self.tools = tools
 
@@ -39,6 +45,7 @@ class SupportWorkflow:
         stop_after: str | None = None,
     ) -> WorkflowState:
         state = WorkflowState(ticket_id=ticket_id, message=message, order_id=order_id)
+        self.store.create_checkpoint(state)
         return self._continue(state, stop_after=stop_after)
 
     def resume(
@@ -128,4 +135,3 @@ class SupportWorkflow:
                 self.store.save_checkpoint(state)
         assert last_error is not None
         raise last_error
-

@@ -4,7 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
-from .store import BusinessStore
+from .database import BusinessStore
+from .model_client import RuleBasedModelClient
 from .workflow import SupportWorkflow
 
 
@@ -28,9 +29,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
-    store = BusinessStore(Path(args.db))
+    store = BusinessStore.from_sqlite_path(Path(args.db))
+    store.initialize()
     store.seed_demo_data()
-    workflow = SupportWorkflow(store)
+    workflow = SupportWorkflow(store, RuleBasedModelClient())
 
     if args.command == "run":
         state = workflow.start(
@@ -46,4 +48,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

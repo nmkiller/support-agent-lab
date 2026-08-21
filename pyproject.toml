@@ -5,8 +5,23 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "support-agent-lab"
 version = "0.1.0"
-description = "A testable multi-agent customer-support workflow lab"
+description = "A testable FastAPI multi-agent customer-support workflow lab"
 requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.116,<1",
+  "openai>=1.68,<3",
+  "pydantic>=2.10,<3",
+  "pydantic-settings>=2.7,<3",
+  "sqlalchemy>=2.0,<3",
+  "uvicorn[standard]>=0.34,<1",
+]
+
+[project.optional-dependencies]
+sqlserver = ["pyodbc>=5.2,<6"]
+dev = [
+  "httpx>=0.28,<1",
+  "pytest>=8,<10",
+]
 
 [project.scripts]
 support-agent = "support_agent.cli:main"
@@ -20,4 +35,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-
+markers = [
+  "sqlserver: requires TEST_SQLSERVER_URL and a reachable SQL Server",
+]
