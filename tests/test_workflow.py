@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 
 from support_agent.models import WorkflowStatus
-from support_agent.store import BusinessStore
+from support_agent.database import BusinessStore
+from support_agent.model_client import RuleBasedModelClient, SolutionDecision
 from support_agent.workflow import SupportWorkflow
 
 
@@ -13,11 +14,13 @@ class SupportWorkflowTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
         database = Path(self.temp_dir.name) / "test.db"
-        self.store = BusinessStore(database)
+        self.store = BusinessStore.from_sqlite_path(database)
+        self.store.initialize()
         self.store.seed_demo_data()
-        self.workflow = SupportWorkflow(self.store)
+        self.workflow = SupportWorkflow(self.store, RuleBasedModelClient())
 
     def tearDown(self) -> None:
+        self.store.dispose()
         self.temp_dir.cleanup()
 
     def test_delayed_order_is_compensated_automatically(self) -> None:
@@ -68,12 +71,32 @@ class SupportWorkflowTests(unittest.TestCase):
         )
         self.assertEqual(paused.status, WorkflowStatus.PAUSED)
 
-        new_process = SupportWorkflow(BusinessStore(self.store.database_path))
+        new_store = BusinessStore(self.store.database_url)
+        new_process = SupportWorkflow(new_store, RuleBasedModelClient())
         resumed = new_process.resume("T-004")
         self.assertEqual(resumed.status, WorkflowStatus.COMPLETED)
         self.assertEqual(resumed.completed_steps.count("policy"), 1)
+        new_store.dispose()
+
+    def test_reviewer_rejects_model_amount_above_order_total(self) -> None:
+        class UnsafeModel(RuleBasedModelClient):
+            def propose_solution(self, context):
+                return SolutionDecision(
+                    action="refund",
+                    amount_cents=999999,
+                    rationale="Unsafe proposal for guardrail testing.",
+                    customer_message="refund",
+                )
+
+        workflow = SupportWorkflow(self.store, UnsafeModel())
+        state = workflow.start(
+            ticket_id="T-005",
+            order_id="A100",
+            message="订单延迟五天",
+        )
+        self.assertEqual(state.status, WorkflowStatus.FAILED)
+        self.assertIn("exceeds the paid order amount", state.errors[-1])
 
 
 if __name__ == "__main__":
     unittest.main()
-
