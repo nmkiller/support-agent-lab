@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, status
+from fastapi.responses import FileResponse, RedirectResponse
 
 from .config import Settings
 from .database import BusinessStore, DuplicateTicketError
@@ -51,6 +54,8 @@ def create_app(
         lifespan=lifespan,
     )
 
+    demo_page = Path(__file__).with_name("static") / "demo.html"
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -92,6 +97,26 @@ def create_app(
             return workflow.resume(ticket_id, approved=request.approved)
         except LookupError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    if app_settings.demo_mode:
+
+        @app.get("/", include_in_schema=False)
+        def demo_root() -> RedirectResponse:
+            return RedirectResponse(url="/demo")
+
+        @app.get("/demo", include_in_schema=False)
+        def demo() -> FileResponse:
+            return FileResponse(demo_page, media_type="text/html; charset=utf-8")
+
+        @app.post("/demo/scenarios/idempotency", response_model=WorkflowState)
+        def demo_idempotency() -> WorkflowState:
+            ticket_id = f"DEMO-IDEM-{uuid4().hex[:10]}"
+            app_store.inject_refund_timeout_once(f"{ticket_id}:refund")
+            return workflow.start(
+                ticket_id=ticket_id,
+                order_id="A100",
+                message="物流延迟五天，请发放补偿",
+            )
 
     return app
 

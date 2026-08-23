@@ -10,9 +10,13 @@ from support_agent.database import BusinessStore
 from support_agent.model_client import RuleBasedModelClient
 
 
-def make_client(tmp_path: Path, model=None) -> TestClient:
+def make_client(tmp_path: Path, model=None, *, demo_mode: bool = False) -> TestClient:
     store = BusinessStore.from_sqlite_path(tmp_path / "api.db")
-    settings = Settings(model_backend="fake", database_url=store.database_url)
+    settings = Settings(
+        model_backend="fake",
+        database_url=store.database_url,
+        demo_mode=demo_mode,
+    )
     app = create_app(
         settings=settings,
         store=store,
@@ -79,3 +83,31 @@ def test_failed_model_step_can_resume_without_repeating_completed_steps(tmp_path
         assert resumed.status_code == 200
         assert resumed.json()["status"] == "completed"
         assert resumed.json()["completed_steps"].count("order") == 1
+
+
+def test_demo_page_is_only_available_in_demo_mode(tmp_path: Path) -> None:
+    with make_client(tmp_path) as client:
+        assert client.get("/demo").status_code == 404
+
+    with make_client(tmp_path, demo_mode=True) as client:
+        root = client.get("/", follow_redirects=False)
+        assert root.status_code == 307
+        assert root.headers["location"] == "/demo"
+
+        page = client.get("/demo")
+        assert page.status_code == 200
+        assert "多 Agent 售后系统 · 演示台" in page.text
+
+
+def test_demo_idempotency_scenario_retries_without_duplicate_refund(tmp_path: Path) -> None:
+    with make_client(tmp_path, demo_mode=True) as client:
+        response = client.post("/demo/scenarios/idempotency")
+        assert response.status_code == 200
+
+        state = response.json()
+        assert state["status"] == "completed"
+        refund_calls = [call for call in state["tool_calls"] if call["name"] == "create_refund"]
+        assert len(refund_calls) == 2
+        assert refund_calls[0]["success"] is False
+        assert refund_calls[1]["success"] is True
+        assert refund_calls[1]["result"]["reused"] is True

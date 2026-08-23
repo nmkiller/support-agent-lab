@@ -5,3 +5,7 @@ __pycache__/
 .pytest_cache/
 .env
 *.egg-info/
+.demo_server.pid
+demo_server.out.log
+demo_server.error.log
+demo_ui.db
