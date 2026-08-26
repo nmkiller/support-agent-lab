@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.db
+.pytest_cache/
+.env
+*.egg-info/
+.git/
+online-demo/
+demo_server.out.log
+demo_server.error.log
+.demo_server.pid

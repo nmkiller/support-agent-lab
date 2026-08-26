@@ -9,3 +9,4 @@ __pycache__/
 demo_server.out.log
 demo_server.error.log
 demo_ui.db
+online-demo/

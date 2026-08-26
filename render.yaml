@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: support-agent-lab
+    env: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /health
+    envVars:
+      - key: MODEL_BACKEND
+        value: fake
+      - key: DEMO_MODE
+        value: true
+      - key: DATABASE_URL
+        value: sqlite+pysqlite:////tmp/support_agent.db
