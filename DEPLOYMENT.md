@@ -2,7 +2,7 @@
 
 This project can run as a public FastAPI demo service on Render, Railway, or any Docker-compatible host.
 
-For interview demos, use the safe defaults:
+For public demos, use the safe defaults:
 
 - `MODEL_BACKEND=fake`
 - `DEMO_MODE=true`

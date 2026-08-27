@@ -1,4 +1,4 @@
-# GitHub Pages Experience Link
+# GitHub Pages Demo
 
 This folder contains a pure static demo page for the multi-agent support workflow.
 
