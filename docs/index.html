@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>多 Agent 售后系统 · GitHub Pages 演示</title>
+  <meta name="description" content="一个展示多 Agent 工作流、工具调用、人工审批和幂等恢复的在线体验页。">
+  <style>
+    :root {
+      --ink: #17211b;
+      --muted: #617069;
+      --paper: #f4f1e8;
+      --card: rgba(255, 255, 255, 0.78);
+      --line: rgba(23, 33, 27, 0.13);
+      --green: #136f52;
+      --green-soft: #dceee6;
+      --amber: #c06b16;
+      --amber-soft: #fff0d4;
+      --red: #a63e35;
+      --red-soft: #f7dfdc;
+      --shadow: 0 18px 55px rgba(37, 43, 38, 0.11);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 5%, rgba(36, 131, 96, 0.13), transparent 30%),
+        radial-gradient(circle at 94% 9%, rgba(216, 139, 48, 0.13), transparent 28%),
+        var(--paper);
+      font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .shell { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 56px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 760; }
+    .brand-mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; color: white; background: var(--green); box-shadow: 0 9px 25px rgba(19, 111, 82, 0.24); }
+    .live { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.62); color: var(--muted); font-size: 13px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #28a56f; box-shadow: 0 0 0 5px rgba(40,165,111,.12); }
+    .hero { display: grid; grid-template-columns: 1.35fr .65fr; gap: 18px; padding: 34px; border: 1px solid var(--line); border-radius: 28px; background: linear-gradient(135deg, rgba(255,255,255,.9), rgba(255,255,255,.6)); box-shadow: var(--shadow); overflow: hidden; position: relative; }
+    .hero::after { content: ""; position: absolute; right: -70px; bottom: -110px; width: 280px; height: 280px; border-radius: 50%; border: 45px solid rgba(19,111,82,.08); }
+    h1 { margin: 0 0 12px; max-width: 720px; font-family: Georgia, "Microsoft YaHei UI", serif; font-size: clamp(34px, 5vw, 60px); line-height: 1.05; }
+    .lead { margin: 0; max-width: 670px; color: var(--muted); line-height: 1.75; font-size: 16px; }
+    .hero-note { align-self: end; z-index: 1; padding: 18px; border-radius: 18px; background: #1c2d24; color: rgba(255,255,255,.84); line-height: 1.65; font-size: 14px; }
+    .hero-note strong { color: white; }
+    .section-title { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin: 34px 2px 14px; }
+    .section-title h2 { margin: 0; font-size: 22px; }
+    .section-title p { margin: 0; color: var(--muted); font-size: 13px; }
+    .scenario-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .scenario { position: relative; text-align: left; min-height: 166px; padding: 20px; border: 1px solid var(--line); border-radius: 20px; color: var(--ink); background: var(--card); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+    .scenario:hover { transform: translateY(-3px); border-color: rgba(19,111,82,.35); box-shadow: 0 14px 30px rgba(37,43,38,.09); }
+    .scenario.active { border-color: rgba(19,111,82,.55); box-shadow: 0 14px 30px rgba(19,111,82,.12); }
+    .scenario .number { display: inline-grid; place-items: center; width: 32px; height: 32px; margin-bottom: 18px; border-radius: 10px; background: var(--green-soft); color: var(--green); font-weight: 800; }
+    .scenario strong { display: block; margin-bottom: 7px; font-size: 17px; }
+    .scenario span { display: block; color: var(--muted); line-height: 1.55; font-size: 13px; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, .55fr); gap: 16px; margin-top: 16px; }
+    .panel { border: 1px solid var(--line); border-radius: 22px; background: var(--card); box-shadow: 0 10px 28px rgba(37,43,38,.06); }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+    .panel-head h3 { margin: 0; font-size: 16px; }
+    .status-pill { padding: 6px 10px; border-radius: 999px; color: var(--muted); background: rgba(97,112,105,.1); font-size: 12px; font-weight: 700; }
+    .status-pill.completed { color: var(--green); background: var(--green-soft); }
+    .status-pill.waiting_approval { color: var(--amber); background: var(--amber-soft); }
+    .status-pill.failed { color: var(--red); background: var(--red-soft); }
+    .flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 22px 20px 26px; }
+    .node { position: relative; min-width: 0; text-align: center; }
+    .node:not(:last-child)::after { content: ""; position: absolute; top: 17px; left: calc(50% + 20px); right: calc(-50% + 20px); height: 2px; background: #d8ddd8; z-index: 0; }
+    .node.done:not(:last-child)::after { background: #55a686; }
+    .node-mark { position: relative; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; margin: 0 auto 9px; border: 2px solid #d8ddd8; border-radius: 50%; background: #faf9f5; color: #9aa39e; font-size: 12px; font-weight: 800; }
+    .node.done .node-mark { border-color: var(--green); background: var(--green); color: white; }
+    .node.active .node-mark { border-color: var(--amber); background: var(--amber-soft); color: var(--amber); }
+    .node.failed .node-mark { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+    .node-name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node.done .node-name, .node.active .node-name { color: var(--ink); font-weight: 700; }
+    .empty { padding: 30px 22px; text-align: center; color: var(--muted); line-height: 1.7; }
+    .summary { display: none; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 20px 20px; }
+    .metric { min-width: 0; padding: 14px; border-radius: 15px; background: rgba(244,241,232,.72); }
+    .metric span { display: block; color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+    .metric strong { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+    .approval { display: none; margin: 0 20px 20px; padding: 16px; border: 1px solid rgba(192,107,22,.26); border-radius: 16px; background: var(--amber-soft); }
+    .approval p { margin: 0 0 12px; color: #7c4a16; line-height: 1.6; font-size: 13px; }
+    .actions { display: flex; gap: 8px; }
+    .action { flex: 1; padding: 10px 12px; border-radius: 11px; font-weight: 750; }
+    .approve { border: 0; background: var(--green); color: white; }
+    .reject { background: white; color: var(--red); border: 1px solid rgba(166,62,53,.25); }
+    .lookup { display: flex; gap: 8px; padding: 14px; }
+    .lookup input { min-width: 0; flex: 1; padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; outline: none; background: rgba(255,255,255,.74); }
+    .lookup button { border: 0; border-radius: 11px; padding: 0 14px; color: white; background: var(--ink); }
+    .trace-panel { margin-top: 16px; }
+    .trace { padding: 8px 18px 18px; }
+    .trace-item { display: grid; grid-template-columns: 24px 1fr; gap: 10px; padding: 11px 0; border-bottom: 1px dashed var(--line); }
+    .trace-item:last-child { border-bottom: 0; }
+    .trace-icon { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--green-soft); color: var(--green); font-size: 12px; font-weight: 800; }
+    .trace-icon.fail { background: var(--red-soft); color: var(--red); }
+    .trace-item strong { display: block; font-size: 13px; }
+    .trace-item span { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.5; word-break: break-word; }
+    details { margin: 0 18px 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+    summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+    pre { max-height: 290px; overflow: auto; padding: 12px; border-radius: 12px; color: #e5eee8; background: #18231d; font: 11px/1.55 Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+    .talk-track { margin-top: 16px; padding: 22px; }
+    .talk-track h3 { margin: 0 0 12px; }
+    .talk-track ol { margin: 0; padding-left: 20px; color: var(--muted); line-height: 1.85; font-size: 13px; }
+    .talk-track b { color: var(--ink); }
+    @media (max-width: 850px) { .hero, .workspace { grid-template-columns: 1fr; } .scenario-grid { grid-template-columns: 1fr; } .hero-note { max-width: 520px; } }
+    @media (max-width: 620px) { .shell { width: min(100% - 20px, 1180px); padding-top: 16px; } .hero { padding: 24px 20px; border-radius: 22px; } .topbar { align-items: flex-start; } .live { font-size: 11px; } .flow { grid-template-columns: repeat(3, 1fr); row-gap: 18px; } .node::after { display: none; } .summary { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="topbar">
+      <div class="brand"><div class="brand-mark">AI</div><span>Support Agent Lab</span></div>
+      <div class="live"><span class="dot"></span><span>GitHub Pages 演示 · 模拟数据 · 不消耗 token</span></div>
+    </div>
+
+    <section class="hero">
+      <div>
+        <h1>多 Agent 售后<br>协作演示台</h1>
+        <p class="lead">用三个预设场景观察工单如何经过语义分类、订单查询、政策判断、方案生成与确定性审核，并体验人工审批和重复退款保护。</p>
+      </div>
+      <div class="hero-note"><strong>演示提示</strong><br>先运行“物流延迟”，再运行“商品破损”并点击人工批准，最后展示“接口超时”场景的两次调用与单笔退款结果。</div>
+    </section>
+
+    <div class="section-title"><h2>选择演示场景</h2><p>点击后会展示一条模拟工单的完整 Agent 轨迹</p></div>
+    <section class="scenario-grid" aria-label="演示场景">
+      <button class="scenario" data-scenario="delay"><span class="number">01</span><strong>物流延迟自动补偿</strong><span>订单晚到 5 天，五个节点完成校验后自动补偿 20 元。</span></button>
+      <button class="scenario" data-scenario="damage"><span class="number">02</span><strong>商品破损人工审批</strong><span>建议退款 329.99 元，超过自动额度后暂停等待人工决定。</span></button>
+      <button class="scenario" data-scenario="idempotency"><span class="number">03</span><strong>接口超时与重复保护</strong><span>第一次已退款但响应丢失，重试复用原记录，不重复退款。</span></button>
+    </section>
+
+    <section class="workspace">
+      <div>
+        <article class="panel">
+          <div class="panel-head"><h3>工作流进度</h3><span id="statusPill" class="status-pill">尚未运行</span></div>
+          <div id="flow" class="flow" aria-label="Agent 工作流">
+            <div class="node" data-step="0"><div class="node-mark">1</div><div class="node-name">Triage</div></div>
+            <div class="node" data-step="1"><div class="node-mark">2</div><div class="node-name">Order</div></div>
+            <div class="node" data-step="2"><div class="node-mark">3</div><div class="node-name">Policy</div></div>
+            <div class="node" data-step="3"><div class="node-mark">4</div><div class="node-name">Solution</div></div>
+            <div class="node" data-step="4"><div class="node-mark">5</div><div class="node-name">Reviewer</div></div>
+            <div class="node" data-step="5"><div class="node-mark">6</div><div class="node-name">执行操作</div></div>
+          </div>
+          <div id="emptyState" class="empty">选择上方场景后，这里会展示每个 Agent 的执行结果。</div>
+          <div id="summary" class="summary">
+            <div class="metric"><span>工单编号</span><strong id="ticketId">-</strong></div>
+            <div class="metric"><span>问题分类</span><strong id="category">-</strong></div>
+            <div class="metric"><span>处理金额</span><strong id="amount">-</strong></div>
+            <div class="metric"><span>当前节点</span><strong id="currentStep">-</strong></div>
+            <div class="metric"><span>政策编号</span><strong id="policyId">-</strong></div>
+            <div class="metric"><span>工具调用</span><strong id="toolCount">-</strong></div>
+          </div>
+          <div id="approval" class="approval">
+            <p><b>需要人工审批：</b>系统已保存执行状态，批准后会从当前节点继续，不会重复查询前面的步骤。</p>
+            <div class="actions"><button id="approveBtn" class="action approve">批准退款</button><button id="rejectBtn" class="action reject">拒绝退款</button></div>
+          </div>
+        </article>
+
+        <article class="panel talk-track">
+          <h3>现场讲解顺序</h3>
+          <ol>
+            <li><b>Triage 和 Solution</b>负责语义理解和方案生成；公开演示页使用模拟数据，本地版可接 FastAPI。</li>
+            <li><b>Order 和 Policy</b>代表确定性业务工具，避免模型编造订单与政策。</li>
+            <li><b>Reviewer</b>检查金额、政策上限和审批权限，模型不能直接执行资金操作。</li>
+            <li><b>幂等键与检查点</b>防止重复退款，并支持中断后继续执行。</li>
+          </ol>
+        </article>
+      </div>
+
+      <aside>
+        <article class="panel">
+          <div class="panel-head"><h3>查询历史工单</h3></div>
+          <div class="lookup"><input id="lookupInput" readonly placeholder="选择场景后显示工单编号" aria-label="工单编号"><button type="button">查询</button></div>
+        </article>
+
+        <article class="panel trace-panel">
+          <div class="panel-head"><h3>工具调用轨迹</h3><span id="traceCount" class="status-pill">0 次</span></div>
+          <div id="trace" class="trace"><div class="empty">运行场景后显示查询、退款和重试记录。</div></div>
+          <details><summary>查看完整状态 JSON</summary><pre id="rawJson">{}</pre></details>
+        </article>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const scenarios = {
+      delay: {
+        status: "completed",
+        statusText: "处理完成",
+        ticketId: "DEMO-DELAY-001",
+        category: "物流延迟",
+        amount: "CNY 20.00",
+        currentStep: "completed",
+        policyId: "POLICY-DELAY-V1",
+        steps: ["done", "done", "done", "done", "done", "done"],
+        trace: [
+          ["查询订单", "order_id=A100，实付金额 129.00 元"],
+          ["查询物流", "delay_days=5，达到延迟补偿门槛"],
+          ["查询政策", "延迟补偿上限 20.00 元，允许 refund"],
+          ["执行补偿", "创建 refund 记录，金额 20.00 元"]
+        ],
+        raw: { status: "completed", category: "delayed", proposed_action: "refund", proposed_amount_cents: 2000, reviewer: "policy limit checked" }
+      },
+      damage: {
+        status: "waiting_approval",
+        statusText: "等待人工审批",
+        ticketId: "DEMO-DAMAGE-002",
+        category: "商品破损",
+        amount: "CNY 329.99",
+        currentStep: "human_approval",
+        policyId: "POLICY-DAMAGE-V2",
+        steps: ["done", "done", "done", "done", "active", "pending"],
+        trace: [
+          ["查询订单", "order_id=A200，实付金额 329.99 元"],
+          ["查询政策", "破损件允许退款，但高额退款需要审批"],
+          ["生成方案", "Solution 建议 full refund"],
+          ["Reviewer 审核", "requires_approval=true，暂停流程"]
+        ],
+        raw: { status: "waiting_approval", category: "damaged", proposed_action: "refund", proposed_amount_cents: 32999, requires_approval: true }
+      },
+      idempotency: {
+        status: "completed",
+        statusText: "处理完成",
+        ticketId: "DEMO-IDEMPOTENCY-003",
+        category: "物流延迟",
+        amount: "1 笔有效退款",
+        currentStep: "completed_after_retry",
+        policyId: "POLICY-DELAY-V1",
+        steps: ["done", "done", "done", "done", "done", "done"],
+        trace: [
+          ["第一次退款", "退款记录已写入，但外部响应超时"],
+          ["保存检查点", "workflow checkpoint 记录当前状态"],
+          ["恢复执行", "使用同一个 idempotency_key 重试"],
+          ["重复保护", "唯一约束命中，返回原退款记录，没有重复扣款"]
+        ],
+        raw: { status: "completed", refund_tool_calls: 2, actual_refund_rows: 1, idempotency_key: "refund:DEMO-IDEMPOTENCY-003" }
+      }
+    };
+
+    let current = null;
+    document.querySelectorAll("[data-scenario]").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".scenario").forEach(item => item.classList.remove("active"));
+        button.classList.add("active");
+        current = scenarios[button.dataset.scenario];
+        render(current);
+      });
+    });
+
+    document.getElementById("approveBtn").addEventListener("click", () => {
+      if (!current) return;
+      render({ ...current, status: "completed", statusText: "处理完成", currentStep: "completed", steps: ["done", "done", "done", "done", "done", "done"], raw: { ...current.raw, human_approval: "approved" } });
+    });
+
+    document.getElementById("rejectBtn").addEventListener("click", () => {
+      if (!current) return;
+      render({ ...current, status: "failed", statusText: "人工拒绝", currentStep: "rejected", steps: ["done", "done", "done", "done", "failed", "pending"], raw: { ...current.raw, human_approval: "rejected" } });
+    });
+
+    function render(data) {
+      document.getElementById("emptyState").style.display = "none";
+      document.getElementById("summary").style.display = "grid";
+      document.getElementById("approval").style.display = data.ticketId === "DEMO-DAMAGE-002" && data.status === "waiting_approval" ? "block" : "none";
+      document.getElementById("ticketId").textContent = data.ticketId;
+      document.getElementById("category").textContent = data.category;
+      document.getElementById("amount").textContent = data.amount;
+      document.getElementById("currentStep").textContent = data.currentStep;
+      document.getElementById("policyId").textContent = data.policyId;
+      document.getElementById("toolCount").textContent = `${data.trace.length} 次`;
+      document.getElementById("lookupInput").value = data.ticketId;
+      const pill = document.getElementById("statusPill");
+      pill.className = `status-pill ${data.status}`;
+      pill.textContent = data.statusText;
+      document.querySelectorAll(".node").forEach((node, index) => {
+        node.className = `node ${data.steps[index]}`;
+        node.querySelector(".node-mark").textContent = data.steps[index] === "done" ? "✓" : String(index + 1);
+      });
+      const trace = document.getElementById("trace");
+      trace.replaceChildren();
+      data.trace.forEach((item, index) => {
+        const row = document.createElement("div");
+        row.className = "trace-item";
+        row.innerHTML = `<div class="trace-icon">✓</div><div><strong>${index + 1}. ${item[0]}</strong><span>${item[1]}</span></div>`;
+        trace.appendChild(row);
+      });
+      document.getElementById("traceCount").textContent = `${data.trace.length} 次`;
+      document.getElementById("rawJson").textContent = JSON.stringify(data.raw, null, 2);
+    }
+  </script>
+</body>
+</html>
