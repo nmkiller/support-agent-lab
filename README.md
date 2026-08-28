@@ -53,7 +53,7 @@ Reviewer（确定性风控）
 | `POST` | `/tickets/{ticket_id}/approval` | 批准或拒绝高风险操作 |
 | `GET` | `/health` | 健康检查 |
 
-启动后访问 `http://127.0.0.1:8000/docs` 可使用 FastAPI 自动生成的交互式 API 文档。
+本地启动后，可以在同一台电脑上访问 `http://127.0.0.1:8000/docs` 使用 FastAPI 自动生成的交互式 API 文档。`127.0.0.1` 表示“当前这台电脑自己”，不是公网体验链接；如果别人想访问，需要把服务部署到 Render、Railway、云服务器等公网环境，或使用 `docs/index.html` 通过 GitHub Pages 发布静态演示页。
 
 ## 本地快速运行（Fake模型＋SQLite）
 
@@ -89,7 +89,7 @@ Triage 和 Solution 使用 Responses API 的 JSON Schema Structured Outputs，�
 
 ## 使用SQL Server
 
-生产连接使用 SQLAlchemy 的 `mssql+pyodbc` 方言和 Microsoft ODBC Driver 18：
+生产连接使用 SQLAlchemy 的 `mssql+pyodbc` 方言和 Microsoft ODBC Driver 18。下面示例里的 `localhost:1433` 表示 SQL Server 运行在当前电脑或当前容器网络中，真实部署时需要替换为实际数据库地址：
 
 ```dotenv
 DATABASE_URL=mssql+pyodbc://sa:YourStrongPassword%21123@localhost:1433/support_agent?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes&LongAsMax=Yes
